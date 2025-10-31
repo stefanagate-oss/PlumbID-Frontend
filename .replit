@@ -1,13 +1,40 @@
 modules = ["python-3.11"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "api"
+
+[[workflows.workflow]]
+name = "api"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python main.py"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 43579
+externalPort = 3000
+
 [agent]
 expertMode = true
 
 [nix]
 channel = "stable-25_05"
 packages = ["glibcLocales"]
-
-run= "python3 main.py"
-
-[[ports]]
-localPort = 5000
-externalPort = 80
