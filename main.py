@@ -1,39 +1,44 @@
 import os
-from flask import Flask, request, jsonify
 import pandas as pd
+from flask import Flask, request, jsonify
+from flask_cors import CORS
 
 app = Flask(__name__)
+CORS(app)
 
-DATA_URL = os.getenv('GOOGLE_SHEET_CSV_URL', '')
+# Load data (CSV from Google Sheets)
+DATA_URL = os.getenv("GOOGLE_SHEET_CSV_URL", "")
+if DATA_URL:
+    data = pd.read_csv(DATA_URL)
+else:
+    data = None
 
-data = pd.read_csv(DATA_URL)
-
-@app.route("/")
-def home():
-    return jsonify({
-        "api": "PlumbID API",
-        "endpoints": {
-            "/health": "GET - Health check",
-            "/search?q=<query>": "GET - Search parts (returns top 10)"
-        }
-    })
-
-@app.route("/health")
+@app.route('/health')
 def health():
-    return {"status": "ok"}
+    return jsonify({"status": "ok"})
 
-@app.route("/search")
+@app.route('/search')
 def search():
-    q = request.args.get("q", "").lower()
-    if not q:
-        return jsonify([])
+    query = request.args.get('q', '').strip().lower()
+    if not query:
+        return jsonify({"error": "No query provided"}), 400
 
-    matches = data[data.apply(lambda row: row.astype(str).str.lower().str.contains(q).any(), axis=1)]
+    if data is None:
+        return jsonify({"error": "No data loaded on server"}), 500
 
-    if matches.empty:
-        return jsonify([])
+    try:
+        matches = data[data.apply(lambda row: row.astype(str).str.lower().str.contains(query).any(), axis=1)]
 
-    return jsonify(matches.head(10).to_dict(orient="records"))
+        results = matches.to_dict(orient="records")
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+        return jsonify({
+            "query": query,
+            "count": len(results),
+            "results": results
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=8000)
